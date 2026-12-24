@@ -1,96 +1,82 @@
+# Microsoft Sentinel SOC Lab: Azure Honeypot
 
-#<h1>Basic Home SOC Lab in Azure</h1>
+A small Security Operations Center built in Azure on a free subscription. I put a Windows virtual machine on the public internet with its protections turned off, sent its security logs to Microsoft Sentinel, and used KQL to find out who was trying to log in and where they were coming from.
 
-<h2>Description</h2>
-This project involves creating a basic home Security Operations Center (SOC) in the cloud, using a free Azure subscription. The goal is to deploy a honeypot virtual machine intentionally exposed to the public internet to observe real-time cyber-attacks. By forwarding security logs from the honeypot to a centralized repository and integrating with a Security Information and Event Management (SIEM) system, the project demonstrates how attackers interact with exposed systems and how security teams can monitor and analyze these threats using KQL.
-<br />
+![Sentinel workbook map of failed logon sources](images/30-attack-map-light.png)
 
+## What the lab shows
 
+- Real failed logon attempts from the internet, captured as Windows Event ID 4625
+- One source IP investigated and checked against VirusTotal, where 14 of 95 vendors flagged it as malicious
+- Attacker IPs matched to locations through a Sentinel watchlist and plotted on a world map
 
-<h2>Tools and Technologies Used</h2>
+## Architecture
 
-<b>Microsoft Azure Cloud Platform:</b>  
-<b>Used to create and manage the virtual infrastructure including the virtual machine, virtual network, and security groups.</b>
+```mermaid
+flowchart LR
+    A["Attackers on the<br/>public internet"] -->|"any port, any protocol"| N
 
-<b>Azure Free Subscription:</b>  
-<b>Used for cost-effective access to cloud services with free credits.</b>
+    subgraph SUB["Azure subscription"]
+        subgraph RG["Resource group: RG-SOC-Lab"]
+            subgraph NET["NURALNG-1-vnet"]
+                N["NSG<br/>allow all inbound"] --> V["NURALNG-1<br/>Windows Server 2025<br/>firewall off"]
+            end
+            V -->|"Azure Monitor Agent<br/>+ data collection rule"| L["Log Analytics workspace<br/>Log-Soc-Lab"]
+            L --> S["Microsoft Sentinel"]
+            W["GeoIP watchlist"] --> S
+            S --> M["Workbook:<br/>attack map"]
+        end
+    end
+```
 
-<b>Virtual Machine (Windows 10 Image):</b>  
-<b>Acts as the honeypot, deliberately opened to public internet traffic to attract real attacks.</b>
+## Documentation
 
-<b>Virtual Network and Subnet:</b>  
-<b>Provides network segmentation and connectivity within Azure, similar to a home router but in the cloud.</b>
+| Document | What it covers |
+|---|---|
+| [1. Build the honeypot](docs/01-build-the-honeypot.md) | Virtual network, VM, open NSG rule, RDP, Windows Firewall |
+| [2. Connect Microsoft Sentinel](docs/02-connect-sentinel.md) | Log Analytics, Sentinel, connector, data collection rule, agent |
+| [3. Investigate and map attacks](docs/03-investigate-and-map.md) | KQL, VirusTotal, watchlist, workbook map |
+| [4. Findings and lessons learned](docs/04-findings-and-lessons.md) | Results, problems hit, how to defend against this, next steps |
+| [KQL queries](kql/) | The queries used in the lab, ready to copy |
 
-<b>Network Security Group (NSG):</b>  
-<b>Functions as a cloud firewall controlling inbound and outbound traffic, configured to allow all inbound traffic to expose the VM.</b>
+## Tools used
 
-<b>Windows Firewall (inside VM):</b>  
-<b>Disabled to increase the VM’s vulnerability and attract more attacks from the internet.</b>
+| Tool | Role in the lab |
+|---|---|
+| Azure free subscription | Hosts everything |
+| Virtual machine (Windows Server 2025 Datacenter) | The honeypot |
+| Virtual network and subnet | Network for the VM |
+| Network Security Group (NSG) | Cloud firewall, deliberately set to allow all inbound traffic |
+| Windows Defender Firewall | Turned off inside the VM |
+| Log Analytics workspace | Central log storage |
+| Microsoft Sentinel | SIEM: querying, watchlists and workbooks |
+| Azure Monitor Agent (AMA) | Forwards Windows security events from the VM |
+| Kusto Query Language (KQL) | Filters and enriches the logs |
+| VirusTotal | IP reputation check |
 
-<b>Azure Log Analytics Workspace:</b>  
-<b>A centralized log repository where security logs from the VM are forwarded for aggregation and analysis.</b>
+## Lab environment
 
-<b>Azure Sentinel:</b>  
-<b>Microsoft’s cloud-native Security Information and Event Management (SIEM) system used to aggregate, analyze, and visualize security events collected from Azure resources.</b>
+| Resource | Name | Region |
+|---|---|---|
+| Resource group | `RG-SOC-Lab` | n/a |
+| Virtual machine | `NURALNG-1` | East US 2, zone 3 |
+| Network security group | `NURALNG-1-nsg` | East US 2 |
+| Virtual network used by the VM | `NURALNG-1-vnet` | East US 2 |
+| First virtual network (not used by the VM) | `Vnet-1` | East US |
+| Log Analytics workspace | `Log-Soc-Lab` | East US 2 |
+| Data collection rule | `DC-Windows` | n/a |
+| Sentinel watchlist | `Geoip` | n/a |
 
-<b>Azure Monitor Agent:</b>  
-<b>Installed as an extension on the VM, responsible for forwarding security event logs to the Log Analytics workspace.</b>
+The lab was built between 26 November and 17 December 2025.
 
-<b>Kusto Query Language (KQL):</b>  
-<b>The query language used to filter, analyze, and visualize event logs inside Log Analytics and Sentinel.</b>
+## Safety
 
-<b>Watch List in Sentinel:</b>  
-<b>A large spreadsheet containing IP-to-geolocation mappings uploaded into Sentinel to enrich logs with geographic information about attacker IP addresses.</b>
+> [!WARNING]
+> This lab exposes a machine to the internet on purpose. Never do this on a work network or on a machine that holds real data.
 
+- Use a separate resource group and a strong, unique password that you use nowhere else.
+- Don't connect the VM to any other network or store anything on it.
+- Set a budget alert, because the VM, public IP and log ingestion all cost money once free credit runs out.
+- Delete the resource group when you finish: `az group delete --name RG-SOC-Lab`
 
-
-<h2>Project Activities performed & Images of its walk-through:</h2>
-
-- <b>Created a Free Azure Subscription:</b> Signed up using a personal email and credit card.
-
-- <b>Logged into Azure Portal:</b> Accessed and managed resources via portal.azure.com.
-
-- <b>Created a Resource Group:</b> Organized cloud resources in a logical container to manage the project infrastructure.
-
-- <b>Created a Virtual Network:</b> Set up a cloud network environment similar to a home router, hosting the virtual machine and subnet.
-
-- <b>Deployed a Virtual Machine (Honeypot):</b>  
-  - Used Windows 10 image for the VM.<br>  
-  - Selected a VM size balancing cost and performance.<br>  
-  - Assigned the VM to the virtual network.<br>  
-  - Named the VM inconspicuously to avoid revealing its honeypot nature.
-
-- <b>Configured Network Security Group (NSG):</b>  
-  - Deleted default inbound rules.<br>  
-  - Added a rule allowing all inbound traffic to expose the VM publicly and attract attackers.
-
-- <b>Disabled Windows Firewall on VM:</b> Logged in via Remote Desktop and turned off the internal firewall to maximize vulnerability.
-
-- <b>Accessed the Virtual Machine:</b> Connected using Remote Desktop Protocol (RDP) with the VM’s public IP; Mac users installed Microsoft Remote Desktop app.
-
-- <b>Generated Failed Login Attempts:</b> Performed invalid login attempts to produce security audit failure logs.
-
-- <b>Viewed Local Logs:</b> Used Windows Event Viewer to examine security logs, focusing on event ID 4625 (failed logons).
-
-- <b>Created a Log Analytics Workspace:</b> Established a central repository in Azure to collect forwarded logs from the VM.
-
-- <b>Set Up Azure Sentinel:</b> Connected Sentinel (Azure’s SIEM) to the Log Analytics workspace for advanced querying and visualization of security events.
-
-- <b>Installed Azure Monitor Agent on VM:</b> Deployed the agent extension to forward VM security logs to the Log Analytics workspace.
-
-- <b>Performed Log Analysis and Visualization:</b>  
-  - Used Kusto Query Language (KQL) to filter failed login attempts.<br>  
-  - Uploaded a watch list spreadsheet mapping IP ranges to geographic locations.<br>  
-  - Created a Sentinel workbook to visualize attacker locations on a dynamic map.
- 
-
-  <p align="center">
-Creating a Virtual Network: <br/>
-<img src="https://imgur.com/a/hYKtbNM" height="80%" width="80%" alt="Virtual Network"/>
-<br />
-<br />
-
-
-
-
- 
+Account details, the subscription ID and the VM's public IP are masked in the screenshots.
