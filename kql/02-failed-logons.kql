@@ -1,0 +1,6 @@
+// Failed logons (Event ID 4625) against user accounts, reduced to the
+// fields needed for triage: when, from where, and which account.
+SecurityEvent
+| where AccountType == "User"
+| where EventID == 4625
+| project TimeGenerated, IpAddress, Account, AccountType, Activity

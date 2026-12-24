@@ -1,0 +1,3 @@
+// Confirm the GeoIP watchlist uploaded correctly.
+// "Geoip" is the watchlist alias chosen in the Sentinel watchlist wizard.
+_GetWatchlist("Geoip")
